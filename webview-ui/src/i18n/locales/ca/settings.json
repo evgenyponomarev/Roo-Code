@@ -350,6 +350,8 @@
 		"noCustomHeaders": "No hi ha capçaleres personalitzades definides. Feu clic al botó + per afegir-ne una.",
 		"unboundApiKey": "Clau API de Unbound",
 		"getUnboundApiKey": "Obtenir clau API de Unbound",
+		"fluenceApiKey": "Clau API de Fluence",
+		"getFluenceApiKey": "Obtenir clau API de Fluence",
 		"requestyApiKey": "Clau API de Requesty",
 		"refreshModels": {
 			"label": "Actualitzar models",

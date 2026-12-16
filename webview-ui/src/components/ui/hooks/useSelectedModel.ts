@@ -164,6 +164,11 @@ function getSelectedModel({
 			const routerInfo = routerModels.unbound?.[id]
 			return { id, info: routerInfo }
 		}
+		case "fluence": {
+			const id = getValidatedModelId(apiConfiguration.fluenceModelId, routerModels.fluence, defaultModelId)
+			const routerInfo = routerModels.fluence?.[id]
+			return { id, info: routerInfo }
+		}
 		case "litellm": {
 			const id = getValidatedModelId(apiConfiguration.litellmModelId, routerModels.litellm, defaultModelId)
 			const routerInfo = routerModels.litellm?.[id]

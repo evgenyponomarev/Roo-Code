@@ -32,6 +32,7 @@ import {
 	vercelAiGatewayDefaultModelId,
 	minimaxDefaultModelId,
 	unboundDefaultModelId,
+	fluenceDefaultModelId,
 } from "@roo-code/types"
 
 import {
@@ -90,6 +91,7 @@ import {
 	XAI,
 	ZAi,
 	Fireworks,
+	Fluence,
 	VercelAiGateway,
 	MiniMax,
 } from "./providers"
@@ -334,6 +336,7 @@ const ApiOptions = ({
 				openrouter: { field: "openRouterModelId", default: openRouterDefaultModelId },
 				requesty: { field: "requestyModelId", default: requestyDefaultModelId },
 				unbound: { field: "unboundModelId", default: unboundDefaultModelId },
+				fluence: { field: "fluenceModelId", default: fluenceDefaultModelId },
 				litellm: { field: "litellmModelId", default: litellmDefaultModelId },
 				anthropic: { field: "apiModelId", default: anthropicDefaultModelId },
 				"openai-codex": { field: "apiModelId", default: openAiCodexDefaultModelId },
@@ -696,6 +699,17 @@ const ApiOptions = ({
 						<Poe
 							apiConfiguration={apiConfiguration}
 							setApiConfigurationField={setApiConfigurationField}
+							organizationAllowList={organizationAllowList}
+							modelValidationError={modelValidationError}
+							simplifySettings={fromWelcomeView}
+						/>
+					)}
+
+					{selectedProvider === "fluence" && (
+						<Fluence
+							apiConfiguration={apiConfiguration}
+							setApiConfigurationField={setApiConfigurationField}
+							routerModels={routerModels}
 							organizationAllowList={organizationAllowList}
 							modelValidationError={modelValidationError}
 							simplifySettings={fromWelcomeView}

@@ -350,6 +350,8 @@
 		"noCustomHeaders": "暂无自定义标头。点击 + 按钮添加。",
 		"unboundApiKey": "Unbound API 密钥",
 		"getUnboundApiKey": "获取 Unbound API 密钥",
+		"fluenceApiKey": "Fluence API 密钥",
+		"getFluenceApiKey": "获取 Fluence API 密钥",
 		"requestyApiKey": "Requesty API 密钥",
 		"refreshModels": {
 			"label": "刷新模型",

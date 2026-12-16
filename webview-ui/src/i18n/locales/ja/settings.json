@@ -350,6 +350,8 @@
 		"noCustomHeaders": "カスタムヘッダーが定義されていません。+ ボタンをクリックして追加してください。",
 		"unboundApiKey": "Unbound API キー",
 		"getUnboundApiKey": "Unbound APIキーを取得",
+		"fluenceApiKey": "Fluence API キー",
+		"getFluenceApiKey": "Fluence APIキーを取得",
 		"requestyApiKey": "Requesty APIキー",
 		"refreshModels": {
 			"label": "モデルを更新",

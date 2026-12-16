@@ -45,6 +45,7 @@ describe("Model Validation Functions", () => {
 		lmstudio: {},
 		"vercel-ai-gateway": {},
 		poe: {},
+		fluence: {},
 	}
 
 	const allowAllOrganization: OrganizationAllowList = {
@@ -156,6 +157,27 @@ describe("Model Validation Functions", () => {
 
 			const result = validateApiConfigurationExcludingModelErrors(config, mockRouterModels, allowAllOrganization)
 			expect(result).toBeUndefined() // Should not return model validation error
+		})
+
+		it("returns error for missing Fluence API key", () => {
+			const config: ProviderSettings = {
+				apiProvider: "fluence",
+				fluenceModelId: "anthropic/claude-sonnet-4.6",
+			}
+
+			const result = validateApiConfigurationExcludingModelErrors(config, mockRouterModels, allowAllOrganization)
+			expect(result).toBe("settings:validation.apiKey")
+		})
+
+		it("returns undefined for valid Fluence API key", () => {
+			const config: ProviderSettings = {
+				apiProvider: "fluence",
+				fluenceApiKey: "fl-valid-key",
+				fluenceModelId: "anthropic/claude-sonnet-4.6",
+			}
+
+			const result = validateApiConfigurationExcludingModelErrors(config, mockRouterModels, allowAllOrganization)
+			expect(result).toBeUndefined()
 		})
 
 		it("excludes model-specific organization errors", () => {

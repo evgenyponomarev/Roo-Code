@@ -79,6 +79,8 @@ export class ProfileValidator {
 				return profile.requestyModelId
 			case "unbound":
 				return profile.unboundModelId
+			case "fluence":
+				return profile.fluenceModelId
 			case "fake-ai":
 			default:
 				return undefined

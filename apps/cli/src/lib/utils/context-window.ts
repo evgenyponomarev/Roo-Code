@@ -48,6 +48,8 @@ function getModelIdForProvider(config: ProviderSettings): string | undefined {
 			return config.requestyModelId
 		case "unbound":
 			return config.unboundModelId
+		case "fluence":
+			return config.fluenceModelId
 		case "litellm":
 			return config.litellmModelId
 		case "vercel-ai-gateway":

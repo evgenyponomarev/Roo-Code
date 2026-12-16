@@ -893,6 +893,7 @@ export const webviewMessageHandler = async (provider: ClineProvider, message: We
 						ollama: {},
 						lmstudio: {},
 						poe: {},
+						fluence: {},
 					}
 
 			const safeGetModels = async (options: GetModelsOptions): Promise<ModelRecord> => {
@@ -927,6 +928,13 @@ export const webviewMessageHandler = async (provider: ClineProvider, message: We
 					},
 				},
 				{ key: "vercel-ai-gateway", options: { provider: "vercel-ai-gateway" } },
+				{
+					key: "fluence",
+					options: {
+						provider: "fluence",
+						apiKey: apiConfiguration.fluenceApiKey,
+					},
+				},
 			]
 
 			// LiteLLM is conditional on baseUrl+apiKey

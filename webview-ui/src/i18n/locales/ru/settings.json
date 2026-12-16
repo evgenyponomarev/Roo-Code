@@ -350,6 +350,8 @@
 		"noCustomHeaders": "Пользовательские заголовки не определены. Нажмите кнопку +, чтобы добавить.",
 		"unboundApiKey": "Unbound API-ключ",
 		"getUnboundApiKey": "Получить Unbound API-ключ",
+		"fluenceApiKey": "Fluence API-ключ",
+		"getFluenceApiKey": "Получить Fluence API-ключ",
 		"requestyApiKey": "Requesty API-ключ",
 		"refreshModels": {
 			"label": "Обновить модели",

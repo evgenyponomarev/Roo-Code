@@ -263,6 +263,7 @@ export const SECRET_STATE_KEYS = [
 	"minimaxApiKey",
 	"requestyApiKey",
 	"unboundApiKey",
+	"fluenceApiKey",
 	"xaiApiKey",
 	"litellmApiKey",
 	"codeIndexOpenAiKey",

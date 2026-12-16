@@ -30,6 +30,7 @@ import {
 	SambaNovaHandler,
 	ZAiHandler,
 	FireworksHandler,
+	FluenceHandler,
 	VercelAiGatewayHandler,
 	MiniMaxHandler,
 	BasetenHandler,
@@ -177,6 +178,8 @@ export function buildApiHandler(configuration: ProviderSettings): ApiHandler {
 			return new BasetenHandler(options)
 		case "poe":
 			return new PoeHandler(options)
+		case "fluence":
+			return new FluenceHandler(options)
 		default:
 			return new AnthropicHandler(options)
 	}

@@ -31,6 +31,7 @@ type ModelIdKey = keyof Pick<
 	| "openRouterModelId"
 	| "requestyModelId"
 	| "unboundModelId"
+	| "fluenceModelId"
 	| "openAiModelId"
 	| "litellmModelId"
 	| "vercelAiGatewayModelId"
