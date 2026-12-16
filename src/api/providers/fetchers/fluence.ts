@@ -36,6 +36,7 @@ const fluenceModelSchema = z.object({
 	tools: z.boolean().optional(),
 	supports_vision: z.boolean().optional(),
 	vision: z.boolean().optional(),
+	input_modalities: z.array(z.string()).optional(),
 })
 
 export type FluenceModel = z.infer<typeof fluenceModelSchema>
@@ -55,6 +56,32 @@ export function parseFluencePrice(price: string | number | undefined): number | 
 
 	const parsed = typeof price === "number" ? price : parseFloat(price)
 	return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined
+}
+
+/**
+ * Conservative vision inference for Fluence models when `/v1/models` does not
+ * expose an explicit vision or modality field. Known multimodal families return
+ * true; text-only models (e.g. DeepSeek V3/R1, Qwen3-Coder, GPT-OSS, Llama 3.3,
+ * Nemotron) remain false.
+ */
+const FLUENCE_VISION_MODEL_PATTERNS: readonly RegExp[] = [
+	/^anthropic\/claude-/,
+	/^google\/gemini-/,
+	/^openai\/gpt-(?:4o|4\.1|5|6)/,
+	/^x-ai\/grok-4/,
+	/^moonshotai\/kimi-k(?:2\.5|3)/,
+	/^qwen\/.*vl/,
+	/^deepseek\/.*(?:vision|vl)/,
+	/^meta-llama\/llama-4-/,
+	/^meta\/muse-/,
+	/^z-ai\/glm-(?:4\.6v|5[^/]*v)/,
+	/^stepfun\/step-/,
+	/^mistralai\/pixtral/,
+]
+
+export function inferFluenceSupportsImages(modelId: string): boolean {
+	const normalized = modelId.toLowerCase().replace(/^~/, "")
+	return FLUENCE_VISION_MODEL_PATTERNS.some((pattern) => pattern.test(normalized))
 }
 
 export function parseFluenceModel(rawModel: FluenceModel): ModelInfo | null {
@@ -99,10 +126,21 @@ export function parseFluenceModel(rawModel: FluenceModel): ModelInfo | null {
 	const supportsPromptCache =
 		cacheReadsPrice !== undefined && (inputPrice === undefined || cacheReadsPrice < inputPrice)
 
+	const explicitVision =
+		typeof rawModel.supports_vision === "boolean"
+			? rawModel.supports_vision
+			: typeof rawModel.vision === "boolean"
+				? rawModel.vision
+				: Array.isArray(rawModel.input_modalities)
+					? rawModel.input_modalities.includes("image")
+					: undefined
+
+	const supportsImages = explicitVision ?? inferFluenceSupportsImages(rawModel.id)
+
 	return {
 		maxTokens,
 		contextWindow,
-		supportsImages: Boolean(rawModel.supports_vision ?? rawModel.vision ?? false),
+		supportsImages,
 		supportsPromptCache,
 		...(rawModel.reasoning ? { supportsReasoningEffort: true } : {}),
 		...(inputPrice !== undefined ? { inputPrice } : {}),

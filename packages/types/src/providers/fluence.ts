@@ -8,7 +8,7 @@ export const fluenceDefaultModelId = "anthropic/claude-sonnet-4.6"
 export const fluenceDefaultModelInfo: ModelInfo = {
 	maxTokens: 128_000,
 	contextWindow: 1_000_000,
-	supportsImages: false,
+	supportsImages: true,
 	supportsPromptCache: true,
 	supportsReasoningEffort: true,
 	inputPrice: 1.6668,

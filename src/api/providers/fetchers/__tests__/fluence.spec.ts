@@ -4,7 +4,7 @@ import axios from "axios"
 
 import { FLUENCE_DEFAULT_BASE_URL } from "@roo-code/types"
 
-import { getFluenceModels, parseFluenceModel, parseFluencePrice } from "../fluence"
+import { getFluenceModels, inferFluenceSupportsImages, parseFluenceModel, parseFluencePrice } from "../fluence"
 
 vitest.mock("axios")
 const mockedAxios = axios as any
@@ -58,7 +58,7 @@ describe("Fluence Model Fetcher", () => {
 			expect(model).toEqual({
 				maxTokens: 128_000,
 				contextWindow: 1_000_000,
-				supportsImages: false,
+				supportsImages: true,
 				supportsPromptCache: true,
 				supportsReasoningEffort: true,
 				inputPrice: 1.6668,
@@ -143,6 +143,75 @@ describe("Fluence Model Fetcher", () => {
 			})
 
 			expect(model).toBeNull()
+		})
+
+		it("infers supportsImages for known vision-capable families and keeps text-only models false", () => {
+			const visionModels = [
+				"anthropic/claude-sonnet-4.6",
+				"~anthropic/claude-sonnet-latest",
+				"google/gemini-3.1-pro-preview",
+				"openai/gpt-4o",
+				"openai/gpt-4.1",
+				"openai/gpt-5.4",
+				"openai/gpt-6",
+				"x-ai/grok-4",
+				"moonshotai/kimi-k2.5",
+				"moonshotai/kimi-k3",
+				"qwen/qwen2.5-vl-72b-instruct",
+				"deepseek/deepseek-v4-flash-vision-exp",
+				"meta-llama/llama-4-maverick",
+				"meta/muse-1",
+				"z-ai/glm-4.6v",
+				"z-ai/glm-5v",
+				"stepfun/step-3",
+				"mistralai/pixtral-large-2502",
+			]
+
+			for (const id of visionModels) {
+				expect(inferFluenceSupportsImages(id), `expected vision=true for ${id}`).toBe(true)
+			}
+
+			const textOnlyModels = [
+				"deepseek/deepseek-v3.2",
+				"deepseek/deepseek-r1",
+				"qwen/qwen3-coder",
+				"openai/gpt-oss-120b",
+				"meta-llama/llama-3.3-70b-instruct",
+				"nvidia/nemotron-3-nano",
+			]
+
+			for (const id of textOnlyModels) {
+				expect(inferFluenceSupportsImages(id), `expected vision=false for ${id}`).toBe(false)
+			}
+		})
+
+		it("honors explicit supports_vision, vision, and input_modalities over family inference", () => {
+			const explicitFalse = parseFluenceModel({
+				id: "anthropic/claude-sonnet-4.6",
+				context_length: 200_000,
+				max_output_tokens: 16_000,
+				supports_vision: false,
+				tools: true,
+			})
+			expect(explicitFalse?.supportsImages).toBe(false)
+
+			const explicitTrue = parseFluenceModel({
+				id: "deepseek/deepseek-v3.2",
+				context_length: 163_840,
+				max_output_tokens: 65_536,
+				vision: true,
+				tools: true,
+			})
+			expect(explicitTrue?.supportsImages).toBe(true)
+
+			const explicitModalities = parseFluenceModel({
+				id: "qwen/qwen3-coder",
+				context_length: 131_072,
+				max_output_tokens: 16_384,
+				input_modalities: ["text", "image"],
+				tools: true,
+			})
+			expect(explicitModalities?.supportsImages).toBe(true)
 		})
 	})
 

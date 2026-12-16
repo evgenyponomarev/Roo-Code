@@ -42,7 +42,7 @@ vitest.mock("../fetchers/modelCache", () => ({
 			"openai/gpt-5.4": {
 				maxTokens: 128_000,
 				contextWindow: 1_050_000,
-				supportsImages: false,
+				supportsImages: true,
 				supportsPromptCache: true,
 				supportsReasoningEffort: true,
 				inputPrice: 1.389,
@@ -50,6 +50,26 @@ vitest.mock("../fetchers/modelCache", () => ({
 				cacheWritesPrice: 1.389,
 				cacheReadsPrice: 0.1389,
 				description: "OpenAI: GPT-5.4",
+			},
+			"openai/o3-mini": {
+				maxTokens: 65_536,
+				contextWindow: 200_000,
+				supportsImages: false,
+				supportsPromptCache: true,
+				supportsReasoningEffort: true,
+				inputPrice: 1.1,
+				outputPrice: 4.4,
+				description: "OpenAI: o3-mini",
+			},
+			"openai/o4-mini": {
+				maxTokens: 100_000,
+				contextWindow: 200_000,
+				supportsImages: true,
+				supportsPromptCache: true,
+				supportsReasoningEffort: true,
+				inputPrice: 1.1,
+				outputPrice: 4.4,
+				description: "OpenAI: o4-mini",
 			},
 		}),
 	),
@@ -339,7 +359,7 @@ describe("FluenceHandler", () => {
 				async *[Symbol.asyncIterator]() {
 					yield {
 						id: "chatcmpl-4",
-						choices: [{ delta: {} }],
+						choices: [],
 						usage: {
 							prompt_tokens: 100,
 							completion_tokens: 50,
@@ -361,6 +381,91 @@ describe("FluenceHandler", () => {
 			})
 		})
 
+		it("handles trailing usage-only chunks with empty or undefined choices", async () => {
+			mockCreate.mockResolvedValue({
+				async *[Symbol.asyncIterator]() {
+					yield { id: "chatcmpl-5", choices: [{ delta: { content: "hi" } }] }
+					yield { id: "chatcmpl-5", choices: [] }
+					yield {
+						id: "chatcmpl-5",
+						usage: { prompt_tokens: 10, completion_tokens: 5 },
+					}
+				},
+			})
+
+			const handler = new FluenceHandler(mockOptions)
+			const chunks = []
+			for await (const chunk of handler.createMessage("Sys", [{ role: "user", content: "Hi" }])) {
+				chunks.push(chunk)
+			}
+
+			expect(chunks).toHaveLength(2)
+			expect(chunks[0]).toEqual({ type: "text", text: "hi" })
+			expect(chunks[1]).toMatchObject({ type: "usage", inputTokens: 10, outputTokens: 5 })
+		})
+
+		it("passes through 'none' and 'xhigh' reasoning_effort values", async () => {
+			mockCreate.mockResolvedValue({
+				async *[Symbol.asyncIterator]() {
+					yield { id: "chatcmpl-6", choices: [{ delta: { content: "ok" } }] }
+				},
+			})
+
+			for (const effort of ["none", "xhigh"] as const) {
+				mockCreate.mockClear()
+				const handler = new FluenceHandler({
+					...mockOptions,
+					enableReasoningEffort: true,
+					reasoningEffort: effort,
+				})
+				for await (const _chunk of handler.createMessage("Sys", [{ role: "user", content: "Hi" }])) {
+					// consume
+				}
+				expect(mockCreate).toHaveBeenCalledWith(
+					expect.objectContaining({
+						reasoning_effort: effort,
+					}),
+				)
+			}
+		})
+
+		it("omits temperature by default, sends it when explicitly set, and strips it for o1/o3/o4 reasoning models", async () => {
+			mockCreate.mockResolvedValue({
+				async *[Symbol.asyncIterator]() {
+					yield { id: "chatcmpl-7", choices: [{ delta: { content: "ok" } }] }
+				},
+			})
+
+			// 1. Default (modelTemperature unset): temperature omitted
+			const defaultHandler = new FluenceHandler(mockOptions)
+			for await (const _chunk of defaultHandler.createMessage("Sys", [{ role: "user", content: "Hi" }])) {
+				// consume
+			}
+			expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("temperature")
+
+			// 2. Explicit modelTemperature on standard model: temperature sent
+			mockCreate.mockClear()
+			const customTempHandler = new FluenceHandler({ ...mockOptions, modelTemperature: 0.7 })
+			for await (const _chunk of customTempHandler.createMessage("Sys", [{ role: "user", content: "Hi" }])) {
+				// consume
+			}
+			expect(mockCreate.mock.calls[0][0]).toHaveProperty("temperature", 0.7)
+
+			// 3. Explicit modelTemperature on o3-mini / o4-mini: temperature stripped
+			for (const reasoningModel of ["openai/o3-mini", "openai/o4-mini"]) {
+				mockCreate.mockClear()
+				const reasoningHandler = new FluenceHandler({
+					fluenceApiKey: "fl-test-key",
+					fluenceModelId: reasoningModel,
+					modelTemperature: 0.5,
+				})
+				for await (const _chunk of reasoningHandler.createMessage("Sys", [{ role: "user", content: "Hi" }])) {
+					// consume
+				}
+				expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("temperature")
+			}
+		})
+
 		it("handles API errors cleanly", async () => {
 			const handler = new FluenceHandler(mockOptions)
 			mockCreate.mockRejectedValue(new Error("Fluence upstream failure"))
@@ -371,7 +476,7 @@ describe("FluenceHandler", () => {
 	})
 
 	describe("completePrompt", () => {
-		it("returns completion text", async () => {
+		it("returns completion text without sending temperature unless configured", async () => {
 			const handler = new FluenceHandler(mockOptions)
 			mockCreate.mockResolvedValue({
 				choices: [{ message: { content: "completed text" } }],
@@ -384,9 +489,23 @@ describe("FluenceHandler", () => {
 				expect.objectContaining({
 					model: "anthropic/claude-sonnet-4.6",
 					messages: [{ role: "user", content: "Summarize this" }],
-					temperature: 0,
 				}),
 			)
+			expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("temperature")
+		})
+
+		it("omits temperature in completePrompt for o3-mini even when modelTemperature is configured", async () => {
+			const handler = new FluenceHandler({
+				fluenceApiKey: "fl-test-key",
+				fluenceModelId: "openai/o3-mini",
+				modelTemperature: 0.4,
+			})
+			mockCreate.mockResolvedValue({
+				choices: [{ message: { content: "ok" } }],
+			})
+
+			await handler.completePrompt("Test")
+			expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("temperature")
 		})
 
 		it("handles completion errors", async () => {

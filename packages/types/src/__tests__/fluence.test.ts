@@ -37,6 +37,7 @@ describe("Fluence provider types", () => {
 		expect(FLUENCE_DEFAULT_BASE_URL).toBe("https://api.fluence.cloud/v1")
 		expect(getProviderDefaultModelId("fluence")).toBe(fluenceDefaultModelId)
 		expect(fluenceDefaultModelInfo.contextWindow).toBeGreaterThan(0)
+		expect(fluenceDefaultModelInfo.supportsImages).toBe(true)
 		expect(fluenceDefaultModelInfo.supportsPromptCache).toBe(true)
 	})
 

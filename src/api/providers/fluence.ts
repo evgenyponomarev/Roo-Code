@@ -24,6 +24,17 @@ import type { SingleCompletionHandler, ApiHandlerCreateMessageMetadata } from ".
 import { handleOpenAIError } from "./utils/openai-error-handler"
 import { applyRouterToolPreferences } from "./utils/router-tool-preferences"
 
+const FLUENCE_REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const
+
+type FluenceReasoningEffort = (typeof FLUENCE_REASONING_EFFORTS)[number]
+
+type FluenceChatCompletionParamsStreaming = Omit<
+	OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+	"reasoning_effort"
+> & {
+	reasoning_effort?: FluenceReasoningEffort
+}
+
 interface FluenceUsage extends OpenAI.CompletionUsage {
 	cache_creation_input_tokens?: number
 	cache_read_input_tokens?: number
@@ -59,6 +70,28 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 		return this.getModel()
 	}
 
+	private supportsTemperature(modelId: string, info: ModelInfo): boolean {
+		if (info.supportsTemperature === false) {
+			return false
+		}
+
+		const normalized = modelId.toLowerCase().replace(/^~/, "")
+		const baseName = normalized.includes("/") ? normalized.split("/").slice(1).join("/") : normalized
+
+		// OpenAI o1 / o3 / o4 reasoning-only models reject temperature parameters.
+		return !/^o[134](?:$|[-.])/.test(baseName)
+	}
+
+	private resolveTemperature(modelId: string, info: ModelInfo): number | undefined {
+		if (!this.supportsTemperature(modelId, info)) {
+			return undefined
+		}
+
+		// Only pass temperature when explicitly configured by the user so reasoning
+		// models and provider defaults are respected.
+		return this.options.modelTemperature ?? undefined
+	}
+
 	override getModel() {
 		const id = this.options.fluenceModelId ?? fluenceDefaultModelId
 		const cachedInfo = this.models[id] ?? getModelsFromCache("fluence")?.[id] ?? fluenceDefaultModelInfo
@@ -72,7 +105,7 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 			defaultTemperature: 0,
 		})
 
-		return { id, info, ...params }
+		return { id, info, ...params, temperature: this.resolveTemperature(id, info) }
 	}
 
 	protected processUsageMetrics(usage: unknown, modelInfo?: ModelInfo): ApiStreamUsageChunk {
@@ -125,20 +158,19 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 			...convertToOpenAiMessages(messages),
 		]
 
-		if (info.supportsPromptCache && model.startsWith("anthropic/")) {
+		if (info.supportsPromptCache && model.replace(/^~/, "").startsWith("anthropic/")) {
 			addAnthropicCacheBreakpoints(systemPrompt, openAiMessages)
 		}
 
-		// Map extended efforts to OpenAI Chat Completions-accepted values (omit unsupported)
-		const allowedEffort = (["minimal", "low", "medium", "high"] as const).includes(reasoning_effort as any)
-			? (reasoning_effort as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming["reasoning_effort"])
+		const allowedEffort = (FLUENCE_REASONING_EFFORTS as readonly string[]).includes(reasoning_effort as string)
+			? (reasoning_effort as FluenceReasoningEffort)
 			: undefined
 
-		const completionParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming = {
+		const completionParams: FluenceChatCompletionParamsStreaming = {
 			messages: openAiMessages,
 			model,
 			...(max_tokens && max_tokens > 0 && { max_tokens }),
-			temperature,
+			...(temperature !== undefined && { temperature }),
 			...(allowedEffort && { reasoning_effort: allowedEffort }),
 			stream: true,
 			stream_options: { include_usage: true },
@@ -149,7 +181,9 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 
 		let stream
 		try {
-			stream = await this.client.chat.completions.create(completionParams)
+			stream = await this.client.chat.completions.create(
+				completionParams as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+			)
 		} catch (error) {
 			throw handleOpenAIError(error, this.providerName)
 		}
@@ -157,7 +191,7 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 		let lastUsage: FluenceUsage | undefined = undefined
 
 		for await (const chunk of stream) {
-			const delta = chunk.choices[0]?.delta
+			const delta = chunk.choices?.[0]?.delta
 
 			if (delta?.content) {
 				yield { type: "text", text: delta.content }
@@ -205,7 +239,7 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 			model,
 			...(max_tokens && max_tokens > 0 && { max_tokens }),
 			messages: [{ role: "user", content: prompt }],
-			temperature,
+			...(temperature !== undefined && { temperature }),
 		}
 
 		let response: OpenAI.Chat.ChatCompletion
@@ -215,6 +249,6 @@ export class FluenceHandler extends BaseProvider implements SingleCompletionHand
 			throw handleOpenAIError(error, this.providerName)
 		}
 
-		return response.choices[0]?.message.content || ""
+		return response.choices?.[0]?.message?.content || ""
 	}
 }
